@@ -55,3 +55,36 @@
   text-align: right;
   overflow-wrap: anywhere;
 }
+
+/* Editing the profile: the shared .field inputs inside a card. */
+.profile__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vasko-space-md);
+}
+
+.profile__hint {
+  color: var(--vasko-tekst-dempet);
+  font-weight: 400;
+}
+
+.profile__error {
+  font-weight: 500;
+}
+
+.profile__intro {
+  text-align: center;
+}
+
+.profile__edit,
+.profile__cancel {
+  align-self: center;
+  min-height: 44px;
+  padding: 0 var(--vasko-space-sm);
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+}

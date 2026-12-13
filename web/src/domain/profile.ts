@@ -64,3 +64,38 @@ export function parseRole(value: unknown): Role {
 export function canDrive(role: Role): boolean {
   return role === 'sjafor' || role === 'admin';
 }
+
+/** What the customer types on the profile screen. */
+export type ProfileForm = { name: string; addressLine: string; postalCode: string; phone: string };
+/** What is saved: the same limits as the check constraints on public.profiles. */
+export type ProfileUpdate = { name: string; addressLine: string; postalCode: string; phone: string | null };
+export type ProfileErrors = Partial<Record<keyof ProfileForm, string>>;
+
+const PHONE = /^\+?[0-9 ]{8,16}$/;
+const POSTAL_CODE = /^[0-9]{4}$/;
+
+export function profileForm(profile: Profile): ProfileForm {
+  return {
+    name: profile.name,
+    addressLine: profile.addressLine ?? '',
+    postalCode: profile.postalCode ?? '',
+    phone: profile.phone ?? '',
+  };
+}
+
+/** Address and postal code are required: without them we cannot pick up. The phone is optional. */
+export function validateProfileForm(
+  form: ProfileForm,
+): { ok: true; value: ProfileUpdate } | { ok: false; errors: ProfileErrors } {
+  const name = form.name.trim();
+  const addressLine = form.addressLine.trim();
+  const postalCode = form.postalCode.replace(/\s/g, '');
+  const phone = form.phone.trim();
+  const errors: ProfileErrors = {};
+  if (name.length === 0 || name.length > 80) errors.name = 'Skriv inn navnet ditt.';
+  if (addressLine.length === 0 || addressLine.length > 200) errors.addressLine = 'Skriv inn adressen din.';
+  if (!POSTAL_CODE.test(postalCode)) errors.postalCode = 'Postnummeret har fire sifre.';
+  if (phone.length > 0 && !PHONE.test(phone)) errors.phone = 'Skriv mobilnummeret med 8 sifre, gjerne med +47 foran.';
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  return { ok: true, value: { name, addressLine, postalCode, phone: phone.length > 0 ? phone : null } };
+}

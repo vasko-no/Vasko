@@ -4,20 +4,29 @@ import { Screen } from '../../components/Screen';
 import { getMyProfile, signOut } from '../../data/profile';
 import { initials } from '../../domain/profile';
 import type { Profile } from '../../domain/profile';
+import { ProfileEditForm } from './ProfileEditForm';
 import './profil.css';
 
 type State = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; profile: Profile };
 
-// Read-only for the pilot: the team creates the accounts (ADR 0004), so changes go through us.
+// The team creates the accounts (ADR 0004). The customer fills in and corrects name, address,
+// postal code and phone; the e-mail is the login and is changed by us.
 export function ProfileScreen() {
   const navigate = useNavigate();
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [signOutFailed, setSignOutFailed] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [saved, setSaved] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     getMyProfile()
-      .then((profile) => !cancelled && setState({ kind: 'ready', profile }))
+      .then((profile) => {
+        if (cancelled) return;
+        setState({ kind: 'ready', profile });
+        // A new customer has no address yet; ask for it straight away.
+        if (needsAddress(profile)) setEditing(true);
+      })
       .catch(() => !cancelled && setState({ kind: 'error' }));
     return () => {
       cancelled = true;
@@ -59,16 +68,46 @@ export function ProfileScreen() {
             <span className="pill profile__badge">Grunnleggermedlem</span>
           </div>
 
-          <dl className="card profile__details">
-            <Row label="E-post" value={state.profile.email} />
-            <Row label="Mobil" value={state.profile.phone} />
-            <Row label="Adresse" value={state.profile.addressLine} />
-            <Row label="Postnummer" value={state.profile.postalCode} />
-          </dl>
-
-          <p className="muted" style={{ textAlign: 'center' }}>
-            Kontoen er laget av Vasko-teamet for piloten. Ta kontakt hvis noe skal endres.
-          </p>
+          {editing ? (
+            <>
+              {needsAddress(state.profile) && (
+                <p className="profile__intro">Fyll inn adressen din, så vet vi hvor vi skal hente og levere.</p>
+              )}
+              <ProfileEditForm
+                profile={state.profile}
+                onSaved={(profile) => {
+                  setState({ kind: 'ready', profile });
+                  setEditing(false);
+                  setSaved(true);
+                }}
+                onCancel={needsAddress(state.profile) ? undefined : () => setEditing(false)}
+              />
+            </>
+          ) : (
+            <>
+              <dl className="card profile__details">
+                <Row label="E-post" value={state.profile.email} />
+                <Row label="Mobil" value={state.profile.phone} />
+                <Row label="Adresse" value={state.profile.addressLine} />
+                <Row label="Postnummer" value={state.profile.postalCode} />
+              </dl>
+              {saved && (
+                <p className="muted profile__intro" role="status">
+                  Endringene er lagret.
+                </p>
+              )}
+              <button
+                type="button"
+                className="link profile__edit"
+                onClick={() => {
+                  setSaved(false);
+                  setEditing(true);
+                }}
+              >
+                Endre opplysningene
+              </button>
+            </>
+          )}
         </>
       )}
 
@@ -77,11 +116,18 @@ export function ProfileScreen() {
           Vi fikk ikke logget deg ut. Prøv igjen om et øyeblikk.
         </p>
       )}
-      <button type="button" className="button-secondary" onClick={() => void handleSignOut()}>
-        Logg ut
-      </button>
+      {/* One action while editing: Lagre. */}
+      {!editing && (
+        <button type="button" className="button-secondary" onClick={() => void handleSignOut()}>
+          Logg ut
+        </button>
+      )}
     </Screen>
   );
+}
+
+function needsAddress(profile: Profile): boolean {
+  return profile.addressLine === null || profile.postalCode === null;
 }
 
 function Row({ label, value }: { label: string; value: string | null }) {

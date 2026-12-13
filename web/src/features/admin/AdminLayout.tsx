@@ -18,6 +18,7 @@ export function AdminLayout() {
             Oversikt
           </NavLink>
           <NavLink to="/admin/ordre">Ordre</NavLink>
+          <NavLink to="/admin/omrader">Områder</NavLink>
         </nav>
         <div className="admin__bar-end">
           <RoleSwitch current="admin" />

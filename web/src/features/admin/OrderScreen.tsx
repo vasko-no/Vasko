@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router';
 import { getAdminOrder, listDrivers } from '../../data/admin';
 import { getStopEvents, setOrderStatus } from '../../data/driver';
 import { isOrderId } from '../../data/orders';
+import { watchAdminOrders } from '../../data/adminLive';
 import { ADMIN_STATUS_LABEL } from '../../domain/admin';
 import type { AdminDriver, AdminOrder } from '../../domain/admin';
 import type { StopEvent } from '../../domain/driver';
@@ -38,6 +39,9 @@ export function OrderScreen() {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const reload = () => setAttempt((n) => n + 1);
+
+  // The driver ticking off a step shows up here, with its history, without reloading the page.
+  useEffect(() => watchAdminOrders(() => setAttempt((n) => n + 1)), []);
 
   useEffect(() => {
     if (validId === null) return;

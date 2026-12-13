@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { listAdminOrders, listDrivers, PAGE_SIZE } from '../../data/admin';
+import { watchAdminOrders } from '../../data/adminLive';
 import { FILTER_LABEL, nextCursor } from '../../domain/admin';
 import type { AdminDriver, AdminOrderRow, Cursor, OrderFilter } from '../../domain/admin';
 import { OrderTable } from './OrderTable';
@@ -23,6 +24,9 @@ export function OrdersScreen() {
   const [error, setError] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  // Bumped when an order is placed or changed. Reloads the first page only; the rows on screen
+  // stay until the new ones arrive.
+  const [changes, setChanges] = useState(0);
   const retry = () => {
     setError(false);
     setAttempt((n) => n + 1);
@@ -38,6 +42,8 @@ export function OrdersScreen() {
     // Without the list the table still works: AssignDriver keeps each order's current driver.
     void listDrivers().then(setDrivers, () => setDrivers([]));
   }, [attempt]);
+
+  useEffect(() => watchAdminOrders(() => setChanges((n) => n + 1)), []);
 
   const key = `${filter}|${query}`;
   const orders = loaded?.key === key ? loaded.rows : null;
@@ -55,7 +61,7 @@ export function OrdersScreen() {
     return () => {
       cancelled = true;
     };
-  }, [filter, query, attempt]);
+  }, [filter, query, attempt, changes]);
 
   const loadMore = async () => {
     if (cursor === null || orders === null) return;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canDrive, formatAddress, initials, parseProfile, parseRole } from './profile';
+import { canDrive, formatAddress, initials, parseProfile, parseRole, profileForm, validateProfileForm } from './profile';
 
 describe('parseProfile', () => {
   it('reads the customer profile row', () => {
@@ -65,5 +65,53 @@ describe('canDrive', () => {
     expect(canDrive('sjafor')).toBe(true);
     expect(canDrive('admin')).toBe(true);
     expect(canDrive('kunde')).toBe(false);
+  });
+});
+
+describe('validateProfileForm', () => {
+  const valid = { name: '  Marcus Flores ', addressLine: ' Storgata 1 ', postalCode: '4610', phone: '+47 400 00 000' };
+
+  it('trims and returns what the database stores', () => {
+    expect(validateProfileForm(valid)).toEqual({
+      ok: true,
+      value: { name: 'Marcus Flores', addressLine: 'Storgata 1', postalCode: '4610', phone: '+47 400 00 000' },
+    });
+  });
+
+  it('accepts a postal code typed with spaces', () => {
+    const result = validateProfileForm({ ...valid, postalCode: ' 46 10 ' });
+    expect(result.ok && result.value.postalCode).toBe('4610');
+  });
+
+  it('lets the phone number be empty', () => {
+    const result = validateProfileForm({ ...valid, phone: '  ' });
+    expect(result.ok && result.value.phone).toBeNull();
+  });
+
+  it('asks for name, address and postal code in Norwegian when they are missing', () => {
+    expect(validateProfileForm({ name: ' ', addressLine: '', postalCode: '', phone: '' })).toEqual({
+      ok: false,
+      errors: {
+        name: 'Skriv inn navnet ditt.',
+        addressLine: 'Skriv inn adressen din.',
+        postalCode: 'Postnummeret har fire sifre.',
+      },
+    });
+  });
+
+  it('rejects what the database would reject', () => {
+    const result = validateProfileForm({ name: 'x'.repeat(81), addressLine: 'y'.repeat(201), postalCode: '461', phone: '12345' });
+    expect(result.ok ? [] : Object.keys(result.errors).sort()).toEqual(['addressLine', 'name', 'phone', 'postalCode']);
+  });
+});
+
+describe('profileForm', () => {
+  it('fills the form from the profile, with empty text for what is not set', () => {
+    expect(profileForm({ name: 'Test Kunde', email: null, addressLine: null, postalCode: '4610', phone: null })).toEqual({
+      name: 'Test Kunde',
+      addressLine: '',
+      postalCode: '4610',
+      phone: '',
+    });
   });
 });

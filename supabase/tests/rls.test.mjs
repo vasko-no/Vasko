@@ -93,7 +93,11 @@ await expectOk('kunde can correct own phone', () => as(B, `update public.profile
 await expectErr('kunde cannot change own role', () => as(B, `update public.profiles set role = 'admin' where id = '${B}'`), 'permission');
 await expectRows('kunde cannot change someone else', () => as(B, `update public.profiles set phone = '+47 22222222' where id = '${A}' returning id`), 0);
 // The postal code decides the area (my_area), and with it which slots a customer may book.
-await expectErr('kunde cannot change own postal code', () => as(B, `update public.profiles set postal_code = '9999' where id = '${B}'`), 'permission');
+// Opened up again for the first pilot customers (20261214120000): they type their own postal code.
+await expectOk('kunde can set own postal code', () => as(B, `update public.profiles set postal_code = '9999' where id = '${B}'`));
+await expectRows('kunde cannot set someone else\'s postal code', () => as(B, `update public.profiles set postal_code = '9999' where id = '${A}' returning id`), 0);
+await expectErr('kunde cannot set an invalid postal code', () => as(B, `update public.profiles set postal_code = '12' where id = '${B}'`), 'check');
+await expectOk('kunde can move back', () => as(B, `update public.profiles set postal_code = '0000' where id = '${B}'`));
 await expectOk('kunde can still correct own address', () => as(B, `update public.profiles set address_line = 'Testveien 2B' where id = '${B}'`));
 await expectRows('kunde cannot read settings', () => as(A, `select * from public.app_settings`), 0);
 
@@ -128,9 +132,13 @@ await expectRows('A sees only own orders', () => as(A, `select id from public.or
 // --- Capacity, area and processing time ------------------------------------------------
 await expectErr('pickup slot is full when capacity is reached', () => as(E, insertOrder(p, d)), 'slot_full');
 await expectRows('full slot is not offered', () => as(E, `select * from public.available_slots('henting') where id = '${p}'`), 0);
-await expectRows('slot with room is offered with spots left', () => as(E, `select * from public.available_slots('henting') where id = '${p2}' and spots_left = 2`), 1);
+// Only "has room", never how many: the exact count would show how many households put laundry out.
+await expectRows('slot with room is offered without the exact count', () => as(E, `select * from public.available_slots('henting') where id = '${p2}' and spots_left = 1`), 1);
 await expectRows('customers only see slots on their own orders in the table', () => as(E, `select id from public.time_slots`), 0);
 await expectRows('A sees the slots of own orders', () => as(A, `select id from public.time_slots`), 3);
+await expectErr('postal code is locked while the customer has an open order', () => as(A, `update public.profiles set postal_code = '9999' where id = '${A}'`), 'open_order');
+await expectOk('address and name can still be corrected with an open order', () => as(A, `update public.profiles set display_name = 'Kunde A', address_line = 'Testveien 1' where id = '${A}'`));
+await expectOk('admin may still move the postal code (dashboard)', () => db.query(`update public.profiles set postal_code = '0000' where id = '${A}'`));
 await expectErr('delivery too soon after pickup is rejected', () => as(A, insertOrder(p, dSoon)), 'delivery_too_soon');
 await expectRows('delivery too soon is not offered', () => as(A, `select id from public.available_slots('levering', '${p}')`), 1);
 await expectErr('customer outside the area cannot book', () => as(C, insertOrder(p, d)), 'outside_area');
@@ -362,6 +370,16 @@ else bad('admin_orders treats half a cursor as no cursor', `${halfCursor.length}
 await expectRows('admin_orders handles a very long search', () => as(ADM, `select id from public.admin_orders('alle', null, '${'kunde e'.padEnd(80, ' ')}${'x'.repeat(5000)}')`), 0);
 await expectOk('admin cancels the order', () => as(ADM, setStatus(orderToday, 'avbrutt')));
 await expectErr('admin cannot assign a driver to a cancelled order', () => as(ADM, `update public.orders set driver_id='${D}' where id='${orderToday}'`), 'order_closed');
+
+// --- Profile and area rules after opening postal code (20261214120000) ----------------------
+await expectErr('kunde cannot add own postal code to an area', () => as(B, `insert into public.area_postal_codes (postal_code, area_id) values ('9999', '${area}')`), 'row-level');
+await expectErr('sjafor cannot add a postal code to an area', () => as(D, `insert into public.area_postal_codes (postal_code, area_id) values ('9998', '${area}')`), 'row-level');
+await expectRows('kunde cannot read areas', () => as(B, `select id from public.areas`), 0);
+await expectRows('kunde cannot read area postal codes', () => as(B, `select postal_code from public.area_postal_codes`), 0);
+await expectRows('kunde cannot open or close slots', () => as(B, `update public.time_slots set is_active = false returning id`), 0);
+await expectErr('name cannot be blank', () => as(B, `update public.profiles set display_name = '  ' where id = '${B}'`), 'check');
+await expectErr('address cannot be blank', () => as(B, `update public.profiles set address_line = ' ' where id = '${B}'`), 'check');
+await expectErr('slot capacity has an upper bound', () => as(ADM, `update public.time_slots set capacity = 51 where id = '${p2}'`), 'check');
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
