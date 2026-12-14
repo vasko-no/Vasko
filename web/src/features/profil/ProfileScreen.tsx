@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Screen } from '../../components/Screen';
+import { isMyAreaServed } from '../../data/orders';
 import { getMyProfile, signOut } from '../../data/profile';
 import { initials } from '../../domain/profile';
 import type { Profile } from '../../domain/profile';
@@ -17,6 +18,8 @@ export function ProfileScreen() {
   const [signOutFailed, setSignOutFailed] = useState(false);
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState(false);
+  // Whether admin has added the customer's postal code to an area. Null until known, or when no postal code.
+  const [served, setServed] = useState<boolean | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -26,12 +29,21 @@ export function ProfileScreen() {
         setState({ kind: 'ready', profile });
         // A new customer has no address yet; ask for it straight away.
         if (needsAddress(profile)) setEditing(true);
+        if (profile.postalCode !== null) checkServed(() => cancelled);
       })
       .catch(() => !cancelled && setState({ kind: 'error' }));
     return () => {
       cancelled = true;
     };
   }, []);
+
+  // A failed check says nothing: better no message than a wrong "we are not there".
+  function checkServed(isCancelled: () => boolean = () => false) {
+    isMyAreaServed().then(
+      (v) => !isCancelled() && setServed(v),
+      () => !isCancelled() && setServed(null),
+    );
+  }
 
   async function handleSignOut() {
     try {
@@ -79,6 +91,8 @@ export function ProfileScreen() {
                   setState({ kind: 'ready', profile });
                   setEditing(false);
                   setSaved(true);
+                  setServed(null);
+                  if (profile.postalCode !== null) checkServed();
                 }}
                 onCancel={needsAddress(state.profile) ? undefined : () => setEditing(false)}
               />
@@ -91,6 +105,15 @@ export function ProfileScreen() {
                 <Row label="Adresse" value={state.profile.addressLine} />
                 <Row label="Postnummer" value={state.profile.postalCode} />
               </dl>
+              {served === false && (
+                <div className="card profile__not-served" role="status">
+                  <h2>Vi er ikke i ditt område ennå</h2>
+                  <p className="muted">
+                    Vasko har dessverre ikke startet henting og levering på postnummer {state.profile.postalCode}{' '}
+                    ennå. Sjekk at postnummeret stemmer. Stemmer det, gir vi deg beskjed når vi kommer dit.
+                  </p>
+                </div>
+              )}
               {saved && (
                 <p className="muted profile__intro" role="status">
                   Endringene er lagret.

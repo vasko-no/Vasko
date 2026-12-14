@@ -88,3 +88,16 @@
   cursor: pointer;
   text-decoration: underline;
 }
+
+/* Postal code outside the areas admin has opened. */
+.profile__not-served {
+  text-align: center;
+}
+
+.profile__not-served h2 {
+  margin: 0;
+}
+
+.profile__not-served p {
+  margin: var(--vasko-space-sm) 0 0;
+}
