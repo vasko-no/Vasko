@@ -509,3 +509,12 @@
 .slot--closed > * {
   color: var(--vasko-tekst-dempet);
 }
+
+/* Deviations the dry cleaner reported on an order. */
+.admin-deviations ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vasko-space-xs);
+  margin: var(--vasko-space-xs) 0 0;
+  padding-left: var(--vasko-space-md);
+}

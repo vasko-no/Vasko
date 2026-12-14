@@ -115,3 +115,20 @@
   font: inherit;
   cursor: pointer;
 }
+
+/* The box number the driver writes on the box at pickup. */
+.stop-box {
+  padding-bottom: var(--vasko-space-md);
+  border-bottom: 1px solid var(--vasko-linje);
+}
+
+.stop-box p {
+  margin: 0;
+}
+
+.stop-box__number {
+  font-family: var(--vasko-font-heading);
+  font-size: 2.5rem;
+  font-weight: 600;
+  line-height: 1.1;
+}

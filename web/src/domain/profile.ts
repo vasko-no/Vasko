@@ -51,16 +51,21 @@ export function formatAddress(value: unknown): string | null {
   return postal ? `${line}, ${postal}` : line;
 }
 
-export type Role = 'kunde' | 'sjafor' | 'admin';
+export type Role = 'kunde' | 'sjafor' | 'admin' | 'renseri';
 
 export function parseRole(value: unknown): Role {
   if (!isRow(value)) throw new Error('Expected profile row');
   const role = value['role'];
-  if (role === 'kunde' || role === 'sjafor' || role === 'admin') return role;
+  if (role === 'kunde' || role === 'sjafor' || role === 'admin' || role === 'renseri') return role;
   throw new Error('Invalid role');
 }
 
 /** In the pilot the founders are both admin and driver, so admins use the driver screens too. */
+/** The dry cleaner's screen; admins may open it too. */
+export function canUseCleaner(role: Role): boolean {
+  return role === 'renseri' || role === 'admin';
+}
+
 export function canDrive(role: Role): boolean {
   return role === 'sjafor' || role === 'admin';
 }
