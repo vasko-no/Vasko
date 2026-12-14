@@ -8,6 +8,7 @@ import { ACTION_LABEL, checklist, isToday, nextStatus, stopWindow, taskOf } from
 import type { DriverStop } from '../../domain/driver';
 import { formatSlot } from '../../domain/format';
 import { notifiesCustomer } from '../../domain/order';
+import { StopBox } from './StopBox';
 // The checklist reuses the step list from "Følg bestillingen".
 import '../oversikt/oversikt.css';
 import './sjafor.css';
@@ -157,6 +158,7 @@ export function StopScreen() {
       )}
 
       <section className="card stop-detail">
+        <StopBox orderId={stop.id} status={stop.status} />
         <p className="kicker">{taskOf(stop.status) === 'Levering' ? 'Leveringsvindu' : 'Hentevindu'}</p>
         <p>{formatSlot(stopWindow(stop))}</p>
         {today ? (

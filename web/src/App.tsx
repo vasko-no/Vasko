@@ -3,6 +3,8 @@ import { LoginScreen } from './features/innlogging/LoginScreen';
 import { RequireAuth } from './features/innlogging/RequireAuth';
 import { RequireDriver } from './features/innlogging/RequireDriver';
 import { RequireAdmin } from './features/innlogging/RequireAdmin';
+import { RequireCleaner } from './features/innlogging/RequireCleaner';
+import { CleanerScreen } from './features/renseri/CleanerScreen';
 import { RoleHome } from './features/innlogging/RoleHome';
 import { OrderDraftLayout } from './features/bestilling/OrderDraftLayout';
 import { ChooseWashScreen } from './features/bestilling/ChooseWashScreen';
@@ -27,6 +29,7 @@ import { AreasScreen } from './features/admin/AreasScreen';
 //   /reels, /profil → bottom navigation
 //   /sjafor/*   → drivers and admins (the founders do both in the pilot)
 //   /admin/*    → admins
+//   /renseri    → the dry cleaner, and admins
 export function App() {
   return (
     <BrowserRouter>
@@ -47,6 +50,9 @@ export function App() {
           <Route element={<RequireDriver />}>
             <Route path="/sjafor" element={<StopsScreen />} />
             <Route path="/sjafor/stopp/:id" element={<StopScreen />} />
+          </Route>
+          <Route element={<RequireCleaner />}>
+            <Route path="/renseri" element={<CleanerScreen />} />
           </Route>
           <Route element={<RequireAdmin />}>
             <Route path="/admin" element={<AdminLayout />}>

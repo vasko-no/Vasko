@@ -4,6 +4,7 @@ import { getAdminOrder, listDrivers } from '../../data/admin';
 import { getStopEvents, setOrderStatus } from '../../data/driver';
 import { isOrderId } from '../../data/orders';
 import { watchAdminOrders } from '../../data/adminLive';
+import { CleanerPanel } from './CleanerPanel';
 import { ADMIN_STATUS_LABEL } from '../../domain/admin';
 import type { AdminDriver, AdminOrder } from '../../domain/admin';
 import type { StopEvent } from '../../domain/driver';
@@ -141,6 +142,8 @@ export function OrderScreen() {
         </section>
 
         <div className="admin-stack">
+          <CleanerPanel orderId={order.id} version={attempt} />
+
           <section className="admin-panel" aria-labelledby="sjafor">
             <h2 id="sjafor">Sjåfør</h2>
             {order.status === 'levert' || order.status === 'avbrutt' ? (

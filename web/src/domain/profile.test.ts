@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canDrive, formatAddress, initials, parseProfile, parseRole, profileForm, validateProfileForm } from './profile';
+import { canDrive, canUseCleaner, formatAddress, initials, parseProfile, parseRole, profileForm, validateProfileForm } from './profile';
 
 describe('parseProfile', () => {
   it('reads the customer profile row', () => {
@@ -52,6 +52,7 @@ describe('parseRole', () => {
     expect(parseRole({ role: 'kunde' })).toBe('kunde');
     expect(parseRole({ role: 'sjafor' })).toBe('sjafor');
     expect(parseRole({ role: 'admin' })).toBe('admin');
+    expect(parseRole({ role: 'renseri' })).toBe('renseri');
   });
 
   it('rejects anything else', () => {
@@ -65,6 +66,14 @@ describe('canDrive', () => {
     expect(canDrive('sjafor')).toBe(true);
     expect(canDrive('admin')).toBe(true);
     expect(canDrive('kunde')).toBe(false);
+    expect(canDrive('renseri')).toBe(false);
+  });
+
+  it('lets the dry cleaner and admins use the cleaner screen', () => {
+    expect(canUseCleaner('renseri')).toBe(true);
+    expect(canUseCleaner('admin')).toBe(true);
+    expect(canUseCleaner('sjafor')).toBe(false);
+    expect(canUseCleaner('kunde')).toBe(false);
   });
 });
 

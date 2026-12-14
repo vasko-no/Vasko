@@ -16,6 +16,7 @@ const ADM = '00000000-0000-0000-0000-0000000000ad';
 const C = '00000000-0000-0000-0000-00000000000c';
 const E = '00000000-0000-0000-0000-00000000000e';
 const ANON_USER = '00000000-0000-0000-0000-0000000000a0';
+const R = '00000000-0000-0000-0000-0000000000f1';
 
 // Like Supabase: anon and authenticated get ALL on new objects in public by default,
 // so a migration that forgets to revoke shows up here.
@@ -384,6 +385,87 @@ await expectRows('kunde cannot open or close slots', () => as(B, `update public.
 await expectErr('name cannot be blank', () => as(B, `update public.profiles set display_name = '  ' where id = '${B}'`), 'check');
 await expectErr('address cannot be blank', () => as(B, `update public.profiles set address_line = ' ' where id = '${B}'`), 'check');
 await expectErr('slot capacity has an upper bound', () => as(ADM, `update public.time_slots set capacity = 51 where id = '${p2}'`), 'check');
+
+// --- Dry cleaner (renseri): box number and wash choices only, never who or where ----------------
+await db.exec(`insert into auth.users (id, email) values ('${R}','r@test.invalid');
+  insert into public.profiles (id, role, display_name) values ('${R}','renseri','Renseriet')
+  on conflict (id) do update set role = 'renseri', display_name = 'Renseriet';`);
+const cSlots = (await as(ADM, `insert into public.time_slots (kind, starts_at, ends_at, area_id) values
+  ('henting', now() + interval '1 day', now() + interval '1 day 2 hours', '${area}'),
+  ('levering', now() + interval '4 days', now() + interval '4 days 2 hours', '${area}') returning id`)).rows;
+const cOrder = (await as(E, `insert into public.orders (wash_mode, temperature, fragrance_free, pickup_slot_id, delivery_slot_id)
+  values ('egendefinert', 40, true, '${cSlots[0].id}', '${cSlots[1].id}') returning id, box_number`)).rows[0];
+if (Number(cOrder.box_number) >= 1001) ok('orders get a box number from 1001'); else bad('orders get a box number from 1001', String(cOrder.box_number));
+await expectRows('a box that is not picked up yet is not at the cleaner', () => as(R, `select id from public.cleaner_orders() where id = '${cOrder.id}'`), 0);
+await expectOk('admin marks the order picked up', () => as(ADM, setStatus(cOrder.id, 'hentet')));
+
+await expectRows('renseri cannot read orders directly', () => as(R, `select id from public.orders`), 0);
+await expectRows('renseri cannot read customer profiles', () => as(R, `select id from public.profiles where id <> '${R}'`), 0);
+await expectErr('renseri cannot change order status', () => as(R, setStatus(cOrder.id, 'levert_renseri')), 'order_not_found');
+await expectErr('renseri cannot update orders directly', () => as(R, `update public.orders set cleaner_ready_at = now() where id = '${cOrder.id}'`), 'permission');
+await expectErr('admin cannot set cleaner times directly either', () => as(ADM, `update public.orders set cleaner_ready_at = now() where id = '${cOrder.id}'`), 'permission');
+
+const cRow = (await expectOk('renseri lists boxes on their way', () => as(R, `select * from public.cleaner_orders()`)))?.rows.find((r) => r.id === cOrder.id);
+const cCols = cRow ? Object.keys(cRow).sort().join(',') : '';
+if (cCols === 'box_number,fragrance_free,id,ready_at,ready_by,received_at,status,temperature,wash_mode') ok('renseri sees no customer, address or slot columns');
+else bad('renseri sees no customer, address or slot columns', cCols);
+const due = (await db.query(`select (de.starts_at - interval '2 hours') as due from public.orders o join public.time_slots de on de.id = o.delivery_slot_id where o.id = '${cOrder.id}'`)).rows[0].due;
+if (cRow && new Date(cRow.ready_by).getTime() === new Date(due).getTime()) ok('ready by is two hours before delivery starts'); else bad('ready by is two hours before delivery starts');
+await expectRows('kunde sees nothing at the cleaner', () => as(E, `select id from public.cleaner_orders()`), 0);
+await expectRows('sjafor sees nothing at the cleaner', () => as(D, `select id from public.cleaner_orders()`), 0);
+await expectRows('admin can open the cleaner screen', () => as(ADM, `select id from public.cleaner_orders() where id = '${cOrder.id}'`), 1);
+
+await expectRows('kunde cannot receive a box', () => as(E, `select 1 from public.cleaner_receive(${cOrder.box_number}) where outcome = 'not_found'`), 1);
+await expectRows('unknown box is not found', () => as(R, `select 1 from public.cleaner_receive(999999) where outcome = 'not_found'`), 1);
+await expectRows('renseri receives the box', () => as(R, `select 1 from public.cleaner_receive(${cOrder.box_number}) where outcome = 'received' and id = '${cOrder.id}'`), 1);
+await expectRows('receiving moves the order to the cleaner', () => db.query(`select 1 from public.orders where id = '${cOrder.id}' and status = 'levert_renseri' and cleaner_received_at is not null`), 1);
+await expectRows('the move is logged as the cleaner', () => db.query(`select 1 from public.order_status_events where order_id = '${cOrder.id}' and status = 'levert_renseri' and changed_by = '${R}'`), 1);
+await expectRows('a second scan says already received', () => as(R, `select 1 from public.cleaner_receive(${cOrder.box_number}) where outcome = 'already_received'`), 1);
+await expectRows('renseri can undo receiving before it is ready', () => as(R, `select public.cleaner_undo_receive('${cOrder.id}') as n`).then((r) => ({ rows: r.rows.filter((x) => x.n === 1) })), 1);
+await expectRows('undo clears the receive time', () => db.query(`select 1 from public.orders where id = '${cOrder.id}' and cleaner_received_at is null`), 1);
+await as(R, `select * from public.cleaner_receive(${cOrder.box_number})`);
+
+await expectRows('kunde cannot mark a box ready', () => as(E, `select public.cleaner_set_ready(array['${cOrder.id}']::uuid[]) as n`).then((r) => ({ rows: r.rows.filter((x) => x.n === 0) })), 1);
+await expectRows('renseri marks the box ready', () => as(R, `select public.cleaner_set_ready(array['${cOrder.id}']::uuid[]) as n`).then((r) => ({ rows: r.rows.filter((x) => x.n === 1) })), 1);
+await expectRows('a scan of a ready box says ready', () => as(R, `select 1 from public.cleaner_receive(${cOrder.box_number}) where outcome = 'ready'`), 1);
+await expectRows('receiving cannot be undone once ready', () => as(R, `select public.cleaner_undo_receive('${cOrder.id}') as n`).then((r) => ({ rows: r.rows.filter((x) => x.n === 0) })), 1);
+await expectRows('renseri can set it back to received', () => as(R, `select public.cleaner_unset_ready('${cOrder.id}') as n`).then((r) => ({ rows: r.rows.filter((x) => x.n === 1) })), 1);
+await as(R, `select public.cleaner_set_ready(array['${cOrder.id}']::uuid[])`);
+await expectRows('the driver sees when the box is ready', () => as(ADM, `select 1 from public.orders where id = '${cOrder.id}' and cleaner_ready_at is not null`), 1);
+
+await expectOk('renseri reports a deviation', () => as(R, `select public.cleaner_report_deviation('${cOrder.id}', 'flekk_ikke_borte', 'Flekk på blå genser')`));
+await expectErr('a deviation comment has a limit', () => as(R, `select public.cleaner_report_deviation('${cOrder.id}', 'annet', '${'x'.repeat(301)}')`), 'check');
+await expectErr('kunde cannot report deviations', () => as(E, `select public.cleaner_report_deviation('${cOrder.id}', 'forsinket', null)`), 'order_not_found');
+await expectRows('admin reads the deviation', () => as(ADM, `select 1 from public.order_deviations where order_id = '${cOrder.id}' and reported_by = '${R}'`), 1);
+await expectRows('kunde cannot read deviations', () => as(E, `select 1 from public.order_deviations`), 0);
+await expectRows('renseri reads deviations only through its own screen', () => as(R, `select 1 from public.order_deviations`), 0);
+await expectRows('renseri sees its deviation on the box', () => as(R, `select 1 from public.cleaner_deviations('${cOrder.id}')`), 1);
+
+// A signed-in user without a profile has no role at all; the cleaner functions must treat that as "no".
+await expectRows('no-profile user cannot receive a box', () => as(ANON_USER, `select 1 from public.cleaner_receive(${cOrder.box_number}) where outcome = 'not_found'`), 1);
+await expectRows('no-profile user cannot mark ready or undo', () => as(ANON_USER, `select public.cleaner_set_ready(array['${cOrder.id}']::uuid[]) + public.cleaner_unset_ready('${cOrder.id}') + public.cleaner_undo_receive('${cOrder.id}') as n`).then((r) => ({ rows: r.rows.filter((x) => x.n === 0) })), 1);
+await expectErr('no-profile user cannot report deviations', () => as(ANON_USER, `select public.cleaner_report_deviation('${cOrder.id}', 'annet', null)`), 'order_not_found');
+await expectRows('no-profile user sees no boxes', () => as(ANON_USER, `select id from public.cleaner_orders()`), 0);
+await expectRows('the box sequence is not open to clients', () => db.query(`select 1 where has_sequence_privilege('authenticated', 'public.orders_box_number_seq', 'UPDATE') or has_sequence_privilege('anon', 'public.orders_box_number_seq', 'USAGE')`), 0);
+
+// Undo after a scan that moved the box to the cleaner puts the status back, and the event log shows it.
+const uSlots = (await as(ADM, `insert into public.time_slots (kind, starts_at, ends_at, area_id) values
+  ('henting', now() + interval '1 day 3 hours', now() + interval '1 day 5 hours', '${area}'),
+  ('levering', now() + interval '5 days', now() + interval '5 days 2 hours', '${area}') returning id`)).rows;
+const uOrder = (await as(E, `insert into public.orders (wash_mode, pickup_slot_id, delivery_slot_id)
+  values ('bruksanvisning', '${uSlots[0].id}', '${uSlots[1].id}') returning id, box_number`)).rows[0];
+await as(ADM, setStatus(uOrder.id, 'hentet'));
+await as(R, `select * from public.cleaner_receive(${uOrder.box_number})`);
+await expectRows('undo of a mistaken scan', () => as(R, `select public.cleaner_undo_receive('${uOrder.id}') as n`).then((r) => ({ rows: r.rows.filter((x) => x.n === 1) })), 1);
+await expectRows('undo puts the status back to picked up', () => db.query(`select 1 from public.orders where id = '${uOrder.id}' and status = 'hentet' and cleaner_received_at is null`), 1);
+await expectRows('the undo is in the event log', () => db.query(`select 1 from public.order_status_events where order_id = '${uOrder.id}' and status = 'hentet' and changed_by = '${R}'`), 1);
+await expectOk('the driver can still deliver it to the cleaner after an undo', () => as(ADM, setStatus(uOrder.id, 'levert_renseri')));
+await expectRows('undo after the driver delivered keeps the status', () => as(R, `select * from public.cleaner_receive(${uOrder.box_number})`).then(() => as(R, `select public.cleaner_undo_receive('${uOrder.id}')`)).then(() => db.query(`select 1 from public.orders where id = '${uOrder.id}' and status = 'levert_renseri'`)), 1);
+await expectErr('deviations per order have a limit', () => as(R, `select public.cleaner_report_deviation('${uOrder.id}', 'annet', null) from generate_series(1, 21)`), 'too_many_deviations');
+
+await expectOk('admin moves the order on from the cleaner', () => as(ADM, setStatus(cOrder.id, 'hentet_fra_renseri')));
+await expectRows('a box that has left the cleaner is gone from its list', () => as(R, `select id from public.cleaner_orders() where id = '${cOrder.id}'`), 0);
+await expectRows('renseri cannot report on a box that has left', () => as(R, `select public.cleaner_report_deviation('${cOrder.id}', 'annet', null)`).then(() => ({ rows: [1] })).catch(() => ({ rows: [] })), 0);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
