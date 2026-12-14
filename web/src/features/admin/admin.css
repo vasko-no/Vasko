@@ -518,3 +518,42 @@
   margin: var(--vasko-space-xs) 0 0;
   padding-left: var(--vasko-space-md);
 }
+
+/* New area: name and postal codes, a pickup day and a delivery day in one form. */
+.new-area {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vasko-space-md);
+}
+
+.new-area p {
+  margin: 0;
+}
+
+.new-area__row,
+.new-area__day {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--vasko-space-md);
+}
+
+.new-area__day {
+  margin: 0;
+  padding: var(--vasko-space-md);
+  border: 1px solid var(--vasko-linje);
+  border-radius: var(--vasko-radius-lg);
+}
+
+.new-area__day legend {
+  padding: 0 var(--vasko-space-xs);
+  font-weight: 600;
+}
+
+.new-area .admin-select {
+  min-width: 0;
+}
+
+.new-area .admin-button {
+  align-self: flex-start;
+}

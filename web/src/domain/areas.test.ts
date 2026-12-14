@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildSlots, normalizePostalCode, parseArea, parseAdminSlot } from './areas';
+import { buildSlots, normalizePostalCode, parseArea, parseAdminSlot, planNewArea } from './areas';
 
 const AREA_ID = '0b6f3c1e-7d2a-4c59-9e8b-3f1a2d4c5e6f';
 const NOW = new Date('2026-12-14T10:00:00+01:00');
@@ -84,5 +84,51 @@ describe('parseAdminSlot', () => {
       booked: 1,
       active: true,
     });
+  });
+});
+
+describe('planNewArea', () => {
+  const form = {
+    name: ' Vågsbygd ',
+    postalCodes: '4621, 4622 4621',
+    pickupDate: '2026-12-15',
+    pickupFrom: '17:00',
+    pickupTo: '19:00',
+    deliveryDate: '2026-12-17',
+    deliveryFrom: '17:00',
+    deliveryTo: '19:00',
+    capacity: '3',
+    weeks: '4',
+  };
+  const existing = [{ id: AREA_ID, name: 'Lund', postalCodes: ['4631'] }];
+
+  it('plans a pickup and a delivery day with the postal codes', () => {
+    const result = planNewArea(form, existing, NOW);
+    expect(result.ok && result.plan.name).toBe('Vågsbygd');
+    expect(result.ok && result.plan.postalCodes).toEqual(['4621', '4622']);
+    expect(result.ok && [result.plan.pickup.kind, result.plan.delivery.kind]).toEqual(['henting', 'levering']);
+    expect(result.ok && result.plan.delivery.weeks).toBe('4');
+  });
+
+  it('rejects a postal code another area has', () => {
+    expect(planNewArea({ ...form, postalCodes: '4631' }, existing, NOW)).toEqual({ ok: false, error: '4631 hører allerede til Lund.' });
+  });
+
+  it('rejects a name that exists', () => {
+    expect(planNewArea({ ...form, name: 'lund' }, existing, NOW).ok).toBe(false);
+  });
+
+  it('rejects no postal codes and bad ones', () => {
+    expect(planNewArea({ ...form, postalCodes: ' ' }, existing, NOW)).toEqual({ ok: false, error: 'Skriv minst ett postnummer.' });
+    expect(planNewArea({ ...form, postalCodes: '462' }, existing, NOW).ok).toBe(false);
+  });
+
+  it('rejects a delivery sooner than the processing time', () => {
+    const result = planNewArea({ ...form, deliveryDate: '2026-12-16' }, existing, NOW);
+    expect(result).toEqual({ ok: false, error: 'Levering må starte minst 44 timer etter at hentingen er ferdig.' });
+  });
+
+  it('names which day is wrong', () => {
+    expect(planNewArea({ ...form, deliveryDate: '' }, existing, NOW)).toEqual({ ok: false, error: 'Levering: Velg en dato.' });
   });
 });

@@ -23,10 +23,15 @@ export async function listAreas(): Promise<Area[]> {
 /** An area with that name exists already (unique name). */
 export class AreaExistsError extends Error {}
 
-export async function createArea(name: string): Promise<void> {
-  const { error } = await supabase.from('areas').insert({ name });
+/** Returns the new area's id. */
+export async function createArea(name: string): Promise<string> {
+  const { data, error } = await supabase.from('areas').insert({ name }).select('id').single();
   if (error?.code === '23505') throw new AreaExistsError();
   if (error) throw error;
+  const id: unknown = data.id;
+  if (typeof id !== 'string') throw new Error('Expected area id');
+  requireUuid(id, 'area id');
+  return id;
 }
 
 export async function addPostalCode(areaId: string, postalCode: string): Promise<void> {

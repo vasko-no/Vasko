@@ -117,3 +117,61 @@ export function parseAdminSlot(value: unknown): AdminSlot {
     active,
   };
 }
+
+/** The database default for app_settings.min_processing_hours; deliveries sooner than this are hidden from customers. */
+export const MIN_PROCESSING_HOURS = 44;
+
+/** A new pilot area in one go: name, postal codes, one pickup day and one delivery day, repeated weekly. */
+export type NewAreaForm = {
+  name: string;
+  postalCodes: string;
+  pickupDate: string;
+  pickupFrom: string;
+  pickupTo: string;
+  deliveryDate: string;
+  deliveryFrom: string;
+  deliveryTo: string;
+  capacity: string;
+  weeks: string;
+};
+
+export type NewAreaPlan = { name: string; postalCodes: string[]; pickup: SlotForm; delivery: SlotForm };
+
+/** Validates the whole form before anything is saved, so admin does not end up with half an area. */
+export function planNewArea(
+  form: NewAreaForm,
+  existing: Area[],
+  now: Date,
+): { ok: true; plan: NewAreaPlan } | { ok: false; error: string } {
+  const name = form.name.trim();
+  if (name.length === 0 || name.length > 80) return { ok: false, error: 'Gi området et navn.' };
+  if (existing.some((a) => a.name.toLowerCase() === name.toLowerCase())) {
+    return { ok: false, error: 'Det finnes allerede et område med det navnet.' };
+  }
+
+  const parts = form.postalCodes.split(/[,;\s]+/).filter((p) => p.length > 0);
+  if (parts.length === 0) return { ok: false, error: 'Skriv minst ett postnummer.' };
+  const postalCodes: string[] = [];
+  for (const part of parts) {
+    const code = normalizePostalCode(part);
+    if (code === null) return { ok: false, error: `«${part}» er ikke et postnummer. Bruk fire siffer.` };
+    const owner = existing.find((a) => a.postalCodes.includes(code));
+    if (owner) return { ok: false, error: `${code} hører allerede til ${owner.name}.` };
+    if (!postalCodes.includes(code)) postalCodes.push(code);
+  }
+
+  const common = { capacity: form.capacity, weeks: form.weeks };
+  const pickup: SlotForm = { kind: 'henting', date: form.pickupDate, from: form.pickupFrom, to: form.pickupTo, ...common };
+  const delivery: SlotForm = { kind: 'levering', date: form.deliveryDate, from: form.deliveryFrom, to: form.deliveryTo, ...common };
+  for (const [slot, label] of [[pickup, 'Henting'], [delivery, 'Levering']] as const) {
+    const built = buildSlots(slot, '00000000-0000-0000-0000-000000000000', now);
+    if (!built.ok) return { ok: false, error: `${label}: ${built.error}` };
+  }
+
+  const pickupEnd = localTime(pickup.date, pickup.to, 0);
+  const deliveryStart = localTime(delivery.date, delivery.from, 0);
+  if (pickupEnd && deliveryStart && deliveryStart.getTime() < pickupEnd.getTime() + MIN_PROCESSING_HOURS * 3_600_000) {
+    return { ok: false, error: `Levering må starte minst ${MIN_PROCESSING_HOURS} timer etter at hentingen er ferdig.` };
+  }
+  return { ok: true, plan: { name, postalCodes, pickup, delivery } };
+}
