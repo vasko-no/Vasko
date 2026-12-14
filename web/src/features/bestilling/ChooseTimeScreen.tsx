@@ -13,6 +13,8 @@ import './bestilling.css';
 // Oppgave A2: tidslukene som bokser. Først listAvailableSlots('henting'), deretter
 // listAvailableSlots('levering', pickupSlot.id). Databasen skjuler fulle luker, andre områder og
 // leveringer før behandlingstiden er over, så her trengs ingen egen filtrering.
+const REFRESH_MS = 30_000;
+
 export function ChooseTimeScreen() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -30,6 +32,22 @@ export function ChooseTimeScreen() {
   const [error, setError] = useState(false);
   // Asked only when there are no pickup slots: is that because we do not drive there yet?
   const [served, setServed] = useState<boolean | null>(null);
+  // Bumped to fetch the slots again, so times admin adds show up without a reload.
+  const [refresh, setRefresh] = useState(0);
+
+  useEffect(() => {
+    const bump = () => {
+      if (document.visibilityState === 'visible') setRefresh((n) => n + 1);
+    };
+    const timer = window.setInterval(bump, REFRESH_MS);
+    document.addEventListener('visibilitychange', bump);
+    window.addEventListener('focus', bump);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', bump);
+      window.removeEventListener('focus', bump);
+    };
+  }, []);
 
   // Delivery slots are only valid when they match the current pickup selection.
   // Deriving here avoids a synchronous setState in an effect.
@@ -42,7 +60,7 @@ export function ChooseTimeScreen() {
       .then((slots) => { if (!cancelled) { setPickupSlots(slots); setError(false); } })
       .catch(() => { if (!cancelled) setError(true); });
     return () => { cancelled = true; };
-  }, []);
+  }, [refresh]);
 
   // Primitive dep avoids the exhaustive-deps warning and re-fetches only when the id changes.
   const pickupSlotId = pickupSlot?.id ?? null;
@@ -58,7 +76,7 @@ export function ChooseTimeScreen() {
       })
       .catch(() => { if (!cancelled) setError(true); });
     return () => { cancelled = true; };
-  }, [pickupSlotId]);
+  }, [pickupSlotId, refresh]);
 
   const noPickupSlots = pickupSlots !== null && pickupSlots.length === 0;
 
