@@ -36,7 +36,7 @@ export function ProfileEditForm({ profile, onSaved, onCancel }: Props) {
     } catch (e) {
       setSaveError(
         e instanceof PostalCodeLockedError
-          ? 'Du har en bestilling som ikke er levert ennå, så postnummeret kan ikke endres nå. Ta kontakt hvis du har flyttet.'
+          ? 'Du har en bestilling som ikke er levert ennå, så adressen og postnummeret kan ikke endres nå. Ta kontakt hvis du har flyttet.'
           : 'Vi fikk ikke lagret endringene. Prøv igjen om et øyeblikk.',
       );
     } finally {

@@ -137,7 +137,11 @@ await expectRows('slot with room is offered without the exact count', () => as(E
 await expectRows('customers only see slots on their own orders in the table', () => as(E, `select id from public.time_slots`), 0);
 await expectRows('A sees the slots of own orders', () => as(A, `select id from public.time_slots`), 3);
 await expectErr('postal code is locked while the customer has an open order', () => as(A, `update public.profiles set postal_code = '9999' where id = '${A}'`), 'open_order');
-await expectOk('address and name can still be corrected with an open order', () => as(A, `update public.profiles set display_name = 'Kunde A', address_line = 'Testveien 1' where id = '${A}'`));
+await expectErr('address is locked while the customer has an open order', () => as(A, `update public.profiles set address_line = 'Et annet sted 9' where id = '${A}'`), 'open_order');
+await expectOk('name and phone can still be corrected with an open order', () => as(A, `update public.profiles set display_name = 'Kunde A', phone = '+47 00000000', address_line = 'Testveien 1' where id = '${A}'`));
+await expectRows('customer in an area is told it is served', () => as(E, `select 1 where public.my_area_served()`), 1);
+await expectRows('customer outside every area is told it is not served', () => as(C, `select 1 where public.my_area_served()`), 0);
+await expectErr('anon cannot ask whether an area is served', async () => { await db.exec('set role anon'); try { return await db.query('select public.my_area_served()'); } finally { await db.exec('reset role'); } }, 'permission');
 await expectOk('admin may still move the postal code (dashboard)', () => db.query(`update public.profiles set postal_code = '0000' where id = '${A}'`));
 await expectErr('delivery too soon after pickup is rejected', () => as(A, insertOrder(p, dSoon)), 'delivery_too_soon');
 await expectRows('delivery too soon is not offered', () => as(A, `select id from public.available_slots('levering', '${p}')`), 1);

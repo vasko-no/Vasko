@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { Screen } from '../../components/Screen';
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { Icon } from '../../components/Icon';
-import { listAvailableSlots } from '../../data/orders';
+import { isMyAreaServed, listAvailableSlots } from '../../data/orders';
 import { formatSlot, slotParts } from '../../domain/format';
 import type { AvailableSlot } from '../../domain/order';
 import { useOrderDraft } from './orderDraft';
@@ -28,6 +28,8 @@ export function ChooseTimeScreen() {
   const [pickupSlots, setPickupSlots] = useState<AvailableSlot[] | null>(null);
   const [loadedDelivery, setLoadedDelivery] = useState<{ forPickupId: string; slots: AvailableSlot[] } | null>(null);
   const [error, setError] = useState(false);
+  // Asked only when there are no pickup slots: is that because we do not drive there yet?
+  const [served, setServed] = useState<boolean | null>(null);
 
   // Delivery slots are only valid when they match the current pickup selection.
   // Deriving here avoids a synchronous setState in an effect.
@@ -60,6 +62,16 @@ export function ChooseTimeScreen() {
 
   const noPickupSlots = pickupSlots !== null && pickupSlots.length === 0;
 
+  useEffect(() => {
+    if (!noPickupSlots) return;
+    let cancelled = false;
+    // If the check fails, the general "no free times" text is still true enough.
+    isMyAreaServed().then((v) => !cancelled && setServed(v), () => !cancelled && setServed(true));
+    return () => {
+      cancelled = true;
+    };
+  }, [noPickupSlots]);
+
   return (
     <Screen
       title="Når henter og leverer vi?"
@@ -89,7 +101,20 @@ export function ChooseTimeScreen() {
         </p>
       )}
 
-      {noPickupSlots ? (
+      {noPickupSlots && served === false ? (
+        <div className="card empty-card">
+          <span className="empty-card__icon">
+            <Icon name="calendar" size={28} />
+          </span>
+          <h2>Vi er ikke i ditt område ennå</h2>
+          <p className="muted">
+            Sjekk at postnummeret i profilen stemmer. Stemmer det, gir vi deg beskjed når vi kommer dit.
+          </p>
+          <Link to="/profil" className="link">
+            Gå til profilen
+          </Link>
+        </div>
+      ) : noPickupSlots ? (
         <div className="card empty-card">
           <span className="empty-card__icon">
             <Icon name="calendar" size={28} />

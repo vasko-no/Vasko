@@ -4,6 +4,7 @@ const ORDER_ID = '0b6f3c1e-7d2a-4c59-9e8b-3f1a2d4c5e6f';
 const CUSTOMER_ID = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d';
 
 const filters: [string, unknown][] = [];
+let servedAnswer: unknown = true;
 const row = {
   id: ORDER_ID,
   wash_mode: 'bruksanvisning',
@@ -29,11 +30,12 @@ vi.mock('../lib/supabase', () => {
     supabase: {
       auth: { getUser: () => Promise.resolve({ data: { user: { id: CUSTOMER_ID } }, error: null }) },
       from: () => builder,
+      rpc: (name: string) => Promise.resolve(name === 'my_area_served' ? { data: servedAnswer, error: null } : { data: null, error: null }),
     },
   };
 });
 
-const { getMyOrder } = await import('./orders');
+const { getMyOrder, isMyAreaServed } = await import('./orders');
 
 describe('getMyOrder', () => {
   beforeEach(() => {
@@ -49,5 +51,17 @@ describe('getMyOrder', () => {
   it('rejects an id that is not a uuid before querying', async () => {
     await expect(getMyOrder('1 or 1=1')).rejects.toThrow();
     expect(filters).toHaveLength(0);
+  });
+});
+
+describe('isMyAreaServed', () => {
+  it('passes on the answer from the database', async () => {
+    servedAnswer = false;
+    await expect(isMyAreaServed()).resolves.toBe(false);
+  });
+
+  it('rejects anything that is not a yes or no', async () => {
+    servedAnswer = 'ja';
+    await expect(isMyAreaServed()).rejects.toThrow();
   });
 });

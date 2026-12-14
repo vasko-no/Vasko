@@ -15,7 +15,7 @@ export async function getMyProfile(): Promise<Profile> {
   return parseProfile(data, auth.user.email ?? null);
 }
 
-/** The database locks the postal code while the customer has an open order (20261214120000). */
+/** The database locks address and postal code while the customer has an open order (20261214130000). */
 export class PostalCodeLockedError extends Error {}
 
 /** The customer corrects their own name, address, postal code and phone. RLS limits it to their own row. */
