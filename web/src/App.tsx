@@ -19,6 +19,7 @@ import { AdminLayout } from './features/admin/AdminLayout';
 import { OverviewScreen } from './features/admin/OverviewScreen';
 import { OrdersScreen } from './features/admin/OrdersScreen';
 import { OrderScreen } from './features/admin/OrderScreen';
+import { AreasScreen } from './features/admin/AreasScreen';
 
 // Routes are the seam between the two halves:
 //   /bestill/*  → person A (order flow)
@@ -52,6 +53,7 @@ export function App() {
               <Route index element={<OverviewScreen />} />
               <Route path="ordre" element={<OrdersScreen />} />
               <Route path="ordre/:id" element={<OrderScreen />} />
+              <Route path="omrader" element={<AreasScreen />} />
             </Route>
           </Route>
         </Route>

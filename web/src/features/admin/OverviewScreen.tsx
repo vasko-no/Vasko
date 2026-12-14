@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { getDayCounts, listAdminOrders, listDrivers } from '../../data/admin';
+import { watchAdminOrders } from '../../data/adminLive';
 import type { AdminDriver, AdminOrderRow, DayCounts } from '../../domain/admin';
 import { OrderTable } from './OrderTable';
 
@@ -14,9 +15,11 @@ export function OverviewScreen() {
   const [error, setError] = useState(false);
   const [dayLabel] = useState(() => today.format(new Date()));
   const missingHeading = useRef<HTMLHeadingElement>(null);
-  // Bumped by "Prøv igjen" and after an assignment, so the counts follow.
+  // Bumped by "Prøv igjen", after an assignment and when an order is placed or changed, so the counts follow.
   const [attempt, setAttempt] = useState(0);
   const load = () => setAttempt((n) => n + 1);
+
+  useEffect(() => watchAdminOrders(() => setAttempt((n) => n + 1)), []);
 
   useEffect(() => {
     let cancelled = false;

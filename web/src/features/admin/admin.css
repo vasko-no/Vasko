@@ -438,3 +438,74 @@
   outline: 2px solid var(--vasko-navy);
   outline-offset: 2px;
 }
+
+/* Areas: postal codes as small removable tags, and the form for new slots. */
+.area-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vasko-space-sm);
+}
+
+.area-block h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.area-codes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vasko-space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.area-codes li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--vasko-space-xs);
+  padding-left: var(--vasko-space-md);
+  border-radius: 999px;
+  background: var(--surface-muted);
+  font-weight: 600;
+}
+
+.area-codes button {
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--vasko-navy);
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+
+.slot-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--vasko-space-md);
+  padding-top: var(--vasko-space-md);
+  border-top: 1px solid var(--vasko-linje);
+}
+
+.slot-form .admin-select {
+  min-width: 0;
+}
+
+.slot-form__time {
+  width: 110px;
+}
+
+.slot-form__number {
+  width: 90px;
+}
+
+.slot-form__error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.slot--closed > * {
+  color: var(--vasko-tekst-dempet);
+}

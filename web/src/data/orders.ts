@@ -87,6 +87,14 @@ export function subscribeToOrder(id: string, onChange: (order: Order) => void): 
   };
 }
 
+/** Whether the customer's own postal code is in an area we drive in. */
+export async function isMyAreaServed(): Promise<boolean> {
+  const { data, error } = await supabase.rpc('my_area_served');
+  if (error) throw error;
+  if (typeof data !== 'boolean') throw new Error('Expected a boolean');
+  return data;
+}
+
 /**
  * Person A: the time-slot boxes for the customer's area that still have room.
  * For delivery, pass the chosen pickup slot so only slots after the processing time are returned.
